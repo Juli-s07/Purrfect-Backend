@@ -184,3 +184,52 @@ def test_breeder_pedigrees_survives_cycle(api, breed, breeder, make_cat):
     assert response.status_code == 200
     assert len(response.data["families"]) == 1
 
+
+def test_breeder_pedigrees_max_depth_one(api, breed, breeder, make_cat):
+    g0 = make_cat(breed, breeder, "Gen 0", Cat.Sex.FEMALE, date(2018, 1, 1))
+    g1 = make_cat(breed, breeder, "Gen 1", Cat.Sex.FEMALE, date(2019, 1, 1), mother=g0)
+    g2 = make_cat(breed, breeder, "Gen 2", Cat.Sex.FEMALE, date(2020, 1, 1), mother=g1)
+    g3 = make_cat(breed, breeder, "Gen 3", Cat.Sex.FEMALE, date(2021, 1, 1), mother=g2)
+
+    response = api.get(f"/api/breeders/{breeder.pk}/pedigrees/?max_depth=1")
+
+    assert response.status_code == 200
+    family = response.data["families"][0]
+    assert family["generations"] == 1
+    assert _tree_ids(family["trees"][0]) == [g3.pk]
+
+
+def test_breeder_pedigrees_max_depth_two(api, breed, breeder, make_cat):
+    g0 = make_cat(breed, breeder, "Gen 0", Cat.Sex.FEMALE, date(2018, 1, 1))
+    g1 = make_cat(breed, breeder, "Gen 1", Cat.Sex.FEMALE, date(2019, 1, 1), mother=g0)
+    g2 = make_cat(breed, breeder, "Gen 2", Cat.Sex.FEMALE, date(2020, 1, 1), mother=g1)
+    g3 = make_cat(breed, breeder, "Gen 3", Cat.Sex.FEMALE, date(2021, 1, 1), mother=g2)
+
+    response = api.get(f"/api/breeders/{breeder.pk}/pedigrees/?max_depth=2")
+
+    assert response.status_code == 200
+    family = response.data["families"][0]
+    assert family["generations"] == 2
+    assert _tree_ids(family["trees"][0]) == [g2.pk, g3.pk]
+
+
+def test_breeder_pedigrees_max_depth_default(api, breed, breeder, make_cat):
+    g0 = make_cat(breed, breeder, "Gen 0", Cat.Sex.FEMALE, date(2018, 1, 1))
+    g1 = make_cat(breed, breeder, "Gen 1", Cat.Sex.FEMALE, date(2019, 1, 1), mother=g0)
+    g2 = make_cat(breed, breeder, "Gen 2", Cat.Sex.FEMALE, date(2020, 1, 1), mother=g1)
+
+    response = api.get(f"/api/breeders/{breeder.pk}/pedigrees/")
+
+    assert response.status_code == 200
+    family = response.data["families"][0]
+    assert family["generations"] == 3
+    assert _tree_ids(family["trees"][0]) == [g0.pk, g1.pk, g2.pk]
+
+
+def test_breeder_pedigrees_invalid_max_depth(api, breed, breeder, make_cat):
+    make_cat(breed, breeder, "Only cat", Cat.Sex.FEMALE, date(2020, 1, 1))
+
+    for value in ("abc", "0", "51"):
+        response = api.get(f"/api/breeders/{breeder.pk}/pedigrees/?max_depth={value}")
+        assert response.status_code == 400
+
