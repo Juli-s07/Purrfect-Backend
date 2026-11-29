@@ -29,16 +29,17 @@ class Cat(models.Model):
         AVAILABLE = "available"
         RESERVED = "reserved"
         SOLD = "sold"
+        NOT_FOR_SALE="not_for_sale"
 
     name = models.CharField(max_length=100)
     sex = models.CharField(max_length=10, choices=Sex.choices)
     breed = models.ForeignKey(Breed, on_delete=models.PROTECT, related_name="cats")
     breeder = models.ForeignKey(Breeder, on_delete=models.PROTECT, related_name="cats")
     birth_date = models.DateField()
-    price = models.PositiveIntegerField()
+    price = models.PositiveIntegerField(blank=True, null=True)
     description = models.TextField(blank=True)
     photo_url = models.URLField()
-    status = models.CharField(max_length=10, choices=Status.choices, default=Status.AVAILABLE)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.AVAILABLE)
     mother = models.ForeignKey( "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="children_as_mother",
         limit_choices_to={"sex": "female"},
     )
@@ -62,6 +63,9 @@ class Cat(models.Model):
                 raise ValidationError({"father": "Father must be male."})
             if self.birth_date and self.father.birth_date >= self.birth_date:
                 raise ValidationError({"father": "Father must be born before the cat."})
+
+        if self.status != self.Status.NOT_FOR_SALE and self.price is None:
+            raise ValidationError({"price": "Price is required for cats that are for sale."})
 
     def __str__(self):
         return self.name
