@@ -30,7 +30,7 @@ class CatQuerySerializer(serializers.Serializer):
     country_code = serializers.CharField(required=False, max_length=2)
     min_price = serializers.IntegerField(required=False, min_value=0)
     max_price = serializers.IntegerField(required=False, min_value=0)
-    status = serializers.ChoiceField(choices=["available", "reserved", "sold"], required=False)
+    status = serializers.ChoiceField(choices=["available", "reserved", "sold", "not_for_sale"], required=False)
     sort_by = serializers.ChoiceField(choices=["price", "created_at"], default="created_at")
     order = serializers.ChoiceField(choices=["asc", "desc"], default="desc")
     page = serializers.IntegerField(min_value=1, default=1)
@@ -79,6 +79,8 @@ class CatSerializer(serializers.ModelSerializer):
         mother = attrs.get("mother", cat.mother if cat else None)
         father = attrs.get("father", cat.father if cat else None)
         birth_date = attrs.get("birth_date", cat.birth_date if cat else None)
+        status = attrs.get("status", cat.status if cat else Cat.Status.AVAILABLE)
+        price = attrs.get("price", cat.price if cat else None)
 
         if cat and cat.pk in (getattr(mother, "pk", None), getattr(father, "pk", None)):
             raise serializers.ValidationError({"detail": "Cat can't be its own parent."})
@@ -93,6 +95,9 @@ class CatSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError({"mother": "Mother must be born before the cat."})
             if father and father.birth_date >= birth_date:
                 raise serializers.ValidationError({"father": "Father must be born before the cat."})
+
+        if status != Cat.Status.NOT_FOR_SALE and price is None:
+            raise serializers.ValidationError({"price": "Price is required for cats that are for sale."})
 
         return attrs
 
