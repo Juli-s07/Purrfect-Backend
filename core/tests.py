@@ -124,13 +124,13 @@ def test_breeder_pedigrees_shared_parents(api, breed, breeder, make_cat):
     assert len(families) == 1
     family = families[0]
     assert [root["id"] for root in family["roots"]] == [mother.pk, father.pk]
-    ids = _tree_ids(family["tree"])
+    ids = _tree_ids(family["trees"][0])
     assert len(ids) == len(set(ids))
     assert mother.pk in ids
     assert father.pk not in ids
     assert all(
         child["father"]["id"] == father.pk
-        for child in family["tree"]["children"]
+        for child in family["trees"][0]["children"]
     )
 
 
@@ -144,7 +144,7 @@ def test_breeder_pedigrees_include_sold(api, breed, breeder, make_cat):
     assert response.status_code == 200
     family = response.data["families"][0]
     assert family["cats_count"] == 1
-    assert _tree_ids(family["tree"]) == [sold.pk]
+    assert _tree_ids(family["trees"][0]) == [sold.pk]
 
 
 def test_breeder_pedigrees_include_external_ancestor(
@@ -161,8 +161,8 @@ def test_breeder_pedigrees_include_external_ancestor(
     assert response.status_code == 200
     family = response.data["families"][0]
     assert [root["id"] for root in family["roots"]] == [grandmother.pk]
-    assert family["tree"]["id"] == grandmother.pk
-    assert family["tree"]["children"][0]["id"] == child.pk
+    assert family["trees"][0]["id"] == grandmother.pk
+    assert family["trees"][0]["children"][0]["id"] == child.pk
 
 
 def test_breeder_pedigrees_unknown_breeder(api):

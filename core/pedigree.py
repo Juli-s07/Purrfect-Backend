@@ -3,8 +3,6 @@
 from collections import defaultdict
 from datetime import date
 
-MAX_DEPTH = 6
-
 
 def _sort_key(cat):
     return (getattr(cat, "birth_date", None) or date.max, cat.pk)
@@ -32,7 +30,7 @@ def _node(cat, mother, father):
     return node
 
 
-def build_family_tree(cats, max_depth=MAX_DEPTH):
+def build_family_tree(cats):
     """
     Group cats into families and build one nested tree per family.
 
@@ -79,8 +77,7 @@ def build_family_tree(cats, max_depth=MAX_DEPTH):
 
     def node(cat, depth, visited):
         result = _node(cat, *parents[cat.pk])
-        if depth < max_depth:
-            for child in sorted(children.get(cat.pk, []), key=_sort_key):
+        for child in sorted(children.get(cat.pk, []), key=_sort_key):
                 if child.pk in visited:
                     continue
                 visited.add(child.pk)
