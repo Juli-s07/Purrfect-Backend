@@ -104,16 +104,26 @@ def build_family_tree(cats, max_depth=MAX_DEPTH):
         if not roots:
             roots = [members[0]]
         roots = sorted(roots, key=_sort_key)
-        primary = next((cat for cat in roots if cat.sex == "female"), roots[0])
 
-        visited = {primary.pk}
-        tree = node(primary, 1, visited)
+        visited = set()
+        trees = []
+        for root in roots:
+            if root.pk in visited:
+                continue
+            visited.add(root.pk)
+            tree = node(root, 1, visited)
+            # Корінь без дітей у родині з кількох котів це батько,
+            # який уже показаний посиланням у вузлі дитини
+            if not tree["children"] and len(members) > 1:
+                continue
+            trees.append(tree)
+
         families.append({
             "id": min(cat.pk for cat in roots),
             "roots": [_reference(cat) for cat in roots],
-            "tree": tree,
+            "trees": trees,
             "cats_count": len(members),
-            "generations": depth_of(tree),
+            "generations": max((depth_of(t) for t in trees), default=1),
         })
 
     return sorted(families, key=lambda family: family["id"])
