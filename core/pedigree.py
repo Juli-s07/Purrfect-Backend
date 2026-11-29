@@ -30,7 +30,38 @@ def _node(cat, mother, father):
     return node
 
 
-def build_family_tree(cats):
+_ROOT_FIELDS = ("id", "name", "sex", "breed", "photo_url", "status", "birth_date")
+
+
+def _reference_from_node(node):
+    return {field: node[field] for field in _ROOT_FIELDS}
+
+
+def _copy_subtree(node):
+    return {
+        "id": node["id"],
+        "name": node["name"],
+        "sex": node["sex"],
+        "breed": node["breed"],
+        "photo_url": node["photo_url"],
+        "status": node["status"],
+        "birth_date": node["birth_date"],
+        "mother": node["mother"],
+        "father": node["father"],
+        "children": [_copy_subtree(child) for child in node["children"]],
+    }
+
+
+def _slice_tree(node, level, threshold):
+    if level < threshold:
+        kept = []
+        for child in node["children"]:
+            kept.extend(_slice_tree(child, level + 1, threshold))
+        return kept
+    return [_copy_subtree(node)]
+
+
+def build_family_tree(cats, max_depth=None):
     """
     Group cats into families and build one nested tree per family.
 
@@ -67,7 +98,12 @@ def build_family_tree(cats):
         for parent in (mother, father):
             if parent is not None:
                 union(cat.pk, parent.pk)
-        primary = mother or father
+        if mother is not None:
+            primary = mother
+        elif getattr(cat, "mother_id", None) is None:
+            primary = father
+        else:
+            primary = None
         if primary is not None:
             children[primary.pk].append(cat)
 
@@ -89,6 +125,8 @@ def build_family_tree(cats):
             return 1
         return 1 + max(depth_of(child) for child in result["children"])
 
+    def count_nodes(result):
+        return 1 + sum(count_nodes(child) for child in result["children"])
     families = []
     for members in components.values():
         members = sorted(members, key=_sort_key)
@@ -96,31 +134,51 @@ def build_family_tree(cats):
         roots = [
             cat for cat in members
             if getattr(cat, "mother_id", None) not in member_ids
-            and getattr(cat, "father_id", None) not in member_ids
         ]
         if not roots:
             roots = [members[0]]
         roots = sorted(roots, key=_sort_key)
 
         visited = set()
-        trees = []
+        full_trees = []
+        roots_with_trees = []
         for root in roots:
             if root.pk in visited:
                 continue
             visited.add(root.pk)
-            tree = node(root, 1, visited)
+            tree = node(root, 0, visited)
             # Корінь без дітей у родині з кількох котів це батько,
             # який уже показаний посиланням у вузлі дитини
             if not tree["children"] and len(members) > 1:
                 continue
-            trees.append(tree)
+            full_trees.append(tree)
+            roots_with_trees.append(root)
+
+        if max_depth is None:
+            sliced_trees = full_trees
+            sliced_roots = [_reference(root) for root in roots_with_trees]
+        else:
+            sliced_trees = []
+            sliced_roots = []
+            for root, tree in zip(roots_with_trees, full_trees):
+                max_level = depth_of(tree) - 1
+                if max_depth >= max_level + 1:
+                    sliced_trees.append(tree)
+                    sliced_roots.append(_reference(root))
+                else:
+                    threshold = max_level - max_depth + 1
+                    sliced = _slice_tree(tree, 0, threshold)
+                    sliced_trees.extend(sliced)
+                    sliced_roots.extend(
+                        _reference_from_node(node) for node in sliced)
 
         families.append({
-            "id": min(cat.pk for cat in roots),
-            "roots": [_reference(cat) for cat in roots],
-            "trees": trees,
-            "cats_count": len(members),
-            "generations": max((depth_of(t) for t in trees), default=1),
+            "id": min(root["id"] for root in sliced_roots),
+            "roots": sliced_roots,
+            "trees": sliced_trees,
+            "cats_count": sum(count_nodes(tree) for tree in sliced_trees),
+            "generations": max(
+                (depth_of(tree) for tree in sliced_trees), default=1),
         })
 
     return sorted(families, key=lambda family: family["id"])

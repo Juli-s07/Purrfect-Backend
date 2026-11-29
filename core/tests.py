@@ -123,7 +123,7 @@ def test_breeder_pedigrees_shared_parents(api, breed, breeder, make_cat):
     families = response.data["families"]
     assert len(families) == 1
     family = families[0]
-    assert [root["id"] for root in family["roots"]] == [mother.pk, father.pk]
+    assert [root["id"] for root in family["roots"]] == [mother.pk]
     ids = _tree_ids(family["trees"][0])
     assert len(ids) == len(set(ids))
     assert mother.pk in ids

@@ -164,52 +164,40 @@ class BreederPedigreeView(APIView):
         breeder = get_object_or_404(Breeder, pk=pk)
 
         raw_max_depth = request.query_params.get("max_depth")
-        ancestor_depth = None
+        max_depth = None
         if raw_max_depth is not None:
             try:
-                ancestor_depth = int(raw_max_depth)
+                max_depth = int(raw_max_depth)
             except ValueError:
                 raise ValidationError({"max_depth": ["Must be an integer."]})
-            if ancestor_depth < 1 or ancestor_depth > 50:
+            if max_depth < 1 or max_depth > 50:
                 raise ValidationError(
                     {"max_depth": ["Must be between 1 and 50."]})
 
         breeder_cats = list(
             Cat.objects.filter(breeder_id=pk).select_related(
                 "mother", "father", "breed"))
-        breeder_ids = {cat.pk for cat in breeder_cats}
 
-        # Стартовими робимо тільки котів, які не є предками
-        # інших котів цього ж заводчика.
-        ancestor_ids = {
-            cat.mother_id for cat in breeder_cats if cat.mother_id in breeder_ids
-        } | {
-            cat.father_id for cat in breeder_cats if cat.father_id in breeder_ids
-        }
-        seed_cats = [cat for cat in breeder_cats if cat.pk not in ancestor_ids]
-        if not seed_cats:
-            seed_cats = breeder_cats
-
-        cat_ids = {cat.pk for cat in seed_cats}
-        queue = deque((cat, 0) for cat in seed_cats)
+        # Збираємо всіх предків без обмеження: обмеження застосовується
+        # вже до готового дерева, щоб не втратити потрібні гілки.
+        cat_ids = {cat.pk for cat in breeder_cats}
+        queue = deque(cat_ids)
 
         while queue:
-            cat, depth = queue.popleft()
-            if ancestor_depth is not None and depth >= ancestor_depth:
-                continue
+            cat_id = queue.popleft()
+            cat = Cat.objects.select_related("mother", "father").get(pk=cat_id)
             for parent_id in (cat.mother_id, cat.father_id):
                 if parent_id is None or parent_id in cat_ids:
                     continue
-                parent = Cat.objects.select_related("breed").get(pk=parent_id)
-                cat_ids.add(parent.pk)
-                queue.append((parent, depth + 1))
+                cat_ids.add(parent_id)
+                queue.append(parent_id)
 
         cats = list(Cat.objects.filter(pk__in=cat_ids).select_related(
             "mother", "father", "breed"))
 
         return Response({
             "breeder": BreederShortSerializer(breeder).data,
-            "families": build_family_tree(cats),
+            "families": build_family_tree(cats, max_depth=max_depth),
         })
 
 
