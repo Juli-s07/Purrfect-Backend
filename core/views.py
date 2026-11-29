@@ -145,7 +145,7 @@ class CatPedigreeView(APIView):
 
     def get(self, request, pk):
         cat = get_object_or_404(Cat, pk=pk)
-        return Response(pedigree_node(cat, depth=2))
+        return Response(pedigree_node(cat, depth=3))
 
 
 class BreederAlumniView(APIView):
