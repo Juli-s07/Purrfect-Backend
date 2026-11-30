@@ -137,3 +137,30 @@ def cat_payload(breed) -> dict: # заповнений словник для POS
         "price": 200,
         "photo_url": "https://example.com/barsik.jpg",
     }
+
+#  - - - - - - - - - - - ВЕРИФІКАЦІЯ - - - - - - - - - - -
+
+@pytest.fixture
+def pending_user(db) -> User:
+    return User.objects.create_user(
+        username="pending_user",
+        password="bAC78bge",
+        email="pending_user@gmail.com",
+        role=User.Role.USER,
+        is_active=False,
+    )
+
+CODE = "123456"
+@pytest.fixture
+def verification(pending_user) -> EmailVerification:
+    return EmailVerification.objects.create(
+        user=pending_user,
+        code_hash=make_password(CODE),
+    )
+
+# для заміни реального надсилання листа
+@pytest.fixture
+def mock_send_code(monkeypatch):
+    calls = []
+    monkeypatch.setattr("users.views.send_verification_code", lambda user: calls.append(user))
+    return calls
