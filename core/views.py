@@ -1,3 +1,4 @@
+from collections import deque
 from django.db.models import ProtectedError
 from django.shortcuts import get_object_or_404
 
@@ -11,6 +12,7 @@ from .models import Cat, Breed, Breeder
 from .serializers import CatSerializer, CatShortSerializer, CatListResponseSerializer, BreedSerializer, BreederSerializer, BreederShortSerializer, \
     CatQuerySerializer
 
+from .pedigree import build_family_tree
 from .permissions import IsAdminOrReadOnly, IsBreederOrAdminOrReadOnly, IsOwnerBreederOrAdminOrReadOnly
 from rest_framework.permissions import AllowAny
 
@@ -18,6 +20,23 @@ from .content import HOME, FOR_BUYERS, FOR_BREEDERS, CONTACTS
 
 def is_duplicate(errors, field):
     return any(error.code == "unique" for error in errors.get(field, []))
+
+
+def pedigree_node(cat, depth, ancestors=frozenset()):
+    if cat is None or depth <= 0 or cat.pk in ancestors:
+        return None
+    ancestors = ancestors | {cat.pk}
+    return {
+        "id": cat.pk,
+        "name": cat.name,
+        "sex": cat.sex,
+        "breed": cat.breed.name,
+        "photo_url": cat.photo_url,
+        "status": cat.status,
+        "mother": pedigree_node(cat.mother, depth - 1, ancestors),
+        "father": pedigree_node(cat.father, depth - 1, ancestors),
+    }
+
 
 class HomeView(APIView):
     permission_classes = [AllowAny]
@@ -60,7 +79,7 @@ class CatListView(APIView):
         if "breeder_id" in p:
             cats = cats.filter(breeder_id=p["breeder_id"])
         if "country_code" in p:
-            cats = cats.filter(breeder__country_code=p["country_code"]).upper()
+            cats = cats.filter(breeder__country_code=p["country_code"].upper())
         if "min_price" in p:
             cats = cats.filter(price__gte=p["min_price"])
         if "max_price" in p:
@@ -87,7 +106,7 @@ class CatListView(APIView):
     def post(self, request):
         data = request.data.copy()
         if not request.user.is_staff:
-            data["breeder"] = request.user.breeder.id
+            data["breeder_id"] = request.user.breeder.id
         serializer = CatSerializer(data=data)
         serializer.is_valid(raise_exception=True)
         serializer.save()
@@ -107,8 +126,9 @@ class CatDetailView(APIView):
         self.check_object_permissions(request, cat)
         data = request.data.copy()
         if not request.user.is_staff:
+            data.pop("breeder_id", None)
             data.pop("breeder", None)
-        serializer = CatSerializer(cat, data=request.data, partial=True)
+        serializer = CatSerializer(cat, data=data, partial=True)
         serializer.is_valid(raise_exception=True)
         cat = serializer.save()
         return Response(serializer.data)
@@ -118,6 +138,67 @@ class CatDetailView(APIView):
         self.check_object_permissions(request, cat)
         cat.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class CatPedigreeView(APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request, pk):
+        cat = get_object_or_404(Cat, pk=pk)
+        return Response(pedigree_node(cat, depth=3))
+
+
+class BreederAlumniView(APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request, pk):
+        get_object_or_404(Breeder, pk=pk)
+        cats = Cat.objects.filter(breeder_id=pk, status=Cat.Status.SOLD)
+        return Response(CatShortSerializer(cats, many=True).data)
+
+
+class BreederPedigreeView(APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request, pk):
+        breeder = get_object_or_404(Breeder, pk=pk)
+
+        raw_max_depth = request.query_params.get("max_depth")
+        max_depth = None
+        if raw_max_depth is not None:
+            try:
+                max_depth = int(raw_max_depth)
+            except ValueError:
+                raise ValidationError({"max_depth": ["Must be an integer."]})
+            if max_depth < 1 or max_depth > 50:
+                raise ValidationError(
+                    {"max_depth": ["Must be between 1 and 50."]})
+
+        breeder_cats = list(
+            Cat.objects.filter(breeder_id=pk).select_related(
+                "mother", "father", "breed"))
+
+        # Збираємо всіх предків без обмеження: обмеження застосовується
+        # вже до готового дерева, щоб не втратити потрібні гілки.
+        cat_ids = {cat.pk for cat in breeder_cats}
+        queue = deque(cat_ids)
+
+        while queue:
+            cat_id = queue.popleft()
+            cat = Cat.objects.select_related("mother", "father").get(pk=cat_id)
+            for parent_id in (cat.mother_id, cat.father_id):
+                if parent_id is None or parent_id in cat_ids:
+                    continue
+                cat_ids.add(parent_id)
+                queue.append(parent_id)
+
+        cats = list(Cat.objects.filter(pk__in=cat_ids).select_related(
+            "mother", "father", "breed"))
+
+        return Response({
+            "breeder": BreederShortSerializer(breeder).data,
+            "families": build_family_tree(cats, max_depth=max_depth),
+        })
 
 
 class BreederListView(APIView):
@@ -147,6 +228,7 @@ class BreederDetailView(APIView):
 
     def patch(self, request, pk):
         breeder = get_object_or_404(Breeder, pk=pk)
+        self.check_object_permissions(request, breeder)
         serializer = BreederSerializer(breeder, data=request.data, partial=True)
         if not serializer.is_valid():
             if is_duplicate(serializer.errors, "email"):
@@ -157,6 +239,7 @@ class BreederDetailView(APIView):
 
     def delete(self, request, pk):
         breeder = get_object_or_404(Breeder, pk=pk)
+        self.check_object_permissions(request, breeder)
         try:
             breeder.delete()
         except ProtectedError:
