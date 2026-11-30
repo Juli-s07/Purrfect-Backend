@@ -16,7 +16,7 @@ from .serializers import CatSerializer, CatShortSerializer, CatListResponseSeria
     CatQuerySerializer, BreederApplicationSerializer
 
 from .pedigree import build_family_tree
-from .permissions import IsAdminOrReadOnly, IsBreederOrAdminOrReadOnly, IsOwnerBreederOrAdminOrReadOnly
+from .permissions import IsAdminOrReadOnly, IsBreederOrAdminOrReadOnly, IsOwnerBreederOrAdminOrReadOnly, IsBreeder
 from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
 
 from .content import HOME, FOR_BUYERS, FOR_BREEDERS, CONTACTS
@@ -340,3 +340,16 @@ class AdminApplicationReject(APIView):
         application = get_object_or_404(BreederApplication, pk=pk)
         reject_application(application, request.user, request.data.get("admin_comment", ""))
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+class MyBreederInfoView(APIView):
+    permission_classes = [IsBreeder]
+
+    def get(self, request):
+        serializer = BreederSerializer(request.user.breeder)
+        return Response(serializer.data)
+
+    def patch(self, request):
+        serializer = BreederSerializer(request.user.breeder, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save(user=request.user)
+        return Response(serializer.data)
