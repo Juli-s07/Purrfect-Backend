@@ -69,3 +69,30 @@ class Cat(models.Model):
 
     def __str__(self):
         return self.name
+
+class BreederApplication(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending"
+        APPROVED = "approved"
+        REJECTED = "rejected"
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="breeder_applications")
+    name = models.CharField(max_length=150)
+    country_code = CountryField(blank_label="Choose the country", verbose_name="country")
+    city = models.CharField(max_length=150)
+    phone = models.CharField(max_length=20)
+    description = models.TextField(blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    admin_comment = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="reviewed_breeder_applications")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user"],
+                condition=models.Q(status="pending"),
+                name = "unique_pending_application_per_user",
+            )
+        ]
