@@ -14,16 +14,6 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        migrations.AlterField(
-            model_name='cat',
-            name='price',
-            field=models.PositiveIntegerField(blank=True, null=True),
-        ),
-        migrations.AlterField(
-            model_name='cat',
-            name='status',
-            field=models.CharField(choices=[('available', 'Available'), ('reserved', 'Reserved'), ('sold', 'Sold'), ('not_for_sale', 'Not For Sale')], default='available', max_length=20),
-        ),
         migrations.CreateModel(
             name='BreederApplication',
             fields=[
