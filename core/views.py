@@ -308,7 +308,7 @@ class BreederApplicationCreateView(APIView):
         serializer.save(user=request.user)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
-class MyApplicationList(APIView):
+class MyApplicationListView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
@@ -316,7 +316,7 @@ class MyApplicationList(APIView):
         serializer = BreederApplicationSerializer(applications, many=True)
         return Response(serializer.data)
 
-class AdminPendingApplications(APIView):
+class AdminPendingApplicationsView(APIView):
     permission_classes = [IsAdminUser]
 
     def get(self, request):
@@ -324,7 +324,7 @@ class AdminPendingApplications(APIView):
         serializer = BreederApplicationSerializer(applications, many=True)
         return Response(serializer.data)
 
-class AdminApplicationApprove(APIView):
+class AdminApplicationApproveView(APIView):
     permission_classes = [IsAdminUser]
 
     def post(self, request, pk):
@@ -333,7 +333,7 @@ class AdminApplicationApprove(APIView):
         serializer = BreederSerializer(breeder)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
-class AdminApplicationReject(APIView):
+class AdminApplicationRejectView(APIView):
     permission_classes = [IsAdminUser]
 
     def post(self, request, pk):
