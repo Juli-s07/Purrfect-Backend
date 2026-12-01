@@ -13,8 +13,7 @@ from .ai_match import find_matches
 from .application_review import approve_application, reject_application
 from .exceptions import ConflictError
 from .models import Cat, Breed, Breeder, BreederApplication, reset_breeder_user
-from .serializers import CatSerializer, CatShortSerializer, CatListResponseSerializer, BreedSerializer, BreederSerializer, BreederShortSerializer, 
-  CatQuerySerializer, AiMatchQuerySerializer, BreederApplicationSerializer
+from .serializers import CatSerializer, CatShortSerializer, CatListResponseSerializer, BreedSerializer, BreederSerializer, BreederShortSerializer, CatQuerySerializer, AiMatchQuerySerializer, BreederApplicationSerializer
 
 from .pedigree import build_family_tree
 from .permissions import IsAdminOrReadOnly, IsBreederOrAdminOrReadOnly, IsOwnerBreederOrAdminOrReadOnly, IsBreeder
