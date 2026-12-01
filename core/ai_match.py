@@ -36,7 +36,7 @@ MATCH_SCHEMA = {
 }
 
 
-def build_candidates(sex=None, max_price=None, country_code=None):
+def build_candidates(sex=None, max_price=None, country_code=None, breed_id=None):
     cats = Cat.objects.filter(status=Cat.Status.AVAILABLE)
 
     if sex:
@@ -45,6 +45,8 @@ def build_candidates(sex=None, max_price=None, country_code=None):
         cats = cats.filter(price__lte=max_price)
     if country_code:
         cats = cats.filter(breeder__country_code=country_code)
+    if breed_id is not None:
+        cats = cats.filter(breed_id=breed_id)
 
     cats = cats.select_related("breed", "breeder").order_by("-created_at")
 
@@ -146,8 +148,8 @@ def validate_matches(raw_matches, candidate_ids):
     return matches[:TOP_N]
 
 
-def find_matches(preferences, sex=None, max_price=None, country_code=None):
-    candidates = build_candidates(sex, max_price, country_code)
+def find_matches(preferences, sex=None, max_price=None, country_code=None, breed_id=None):
+    candidates = build_candidates(sex, max_price, country_code, breed_id)
     candidate_ids = [item["id"] for item in candidates]
 
     prompt = build_prompt(preferences, candidates)
