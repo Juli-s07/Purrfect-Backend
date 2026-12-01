@@ -1,10 +1,12 @@
+import json
 from datetime import date
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from rest_framework.test import APIClient
 
-from core.models import Breed, Breeder, Cat, BreederApplication
+from core.models import Breed, Breeder, BreederApplication, Cat
 
 User = get_user_model()
 
@@ -153,3 +155,32 @@ def make_application():
 @pytest.fixture
 def application(user, make_application):
     return make_application(user)
+
+
+@pytest.fixture
+def clear_throttle_cache():
+    cache.clear()
+    yield
+    cache.clear()
+
+
+@pytest.fixture
+def gemini_settings(settings):
+    settings.GEMINI_API_KEY = "test-key"
+    settings.GEMINI_MODEL = "gemini-3.5-flash-lite"
+    settings.GEMINI_TIMEOUT = 10
+
+
+@pytest.fixture
+def available_cat(breed, breeder, make_cat):
+    return make_cat(breed, breeder, "Murka", Cat.Sex.FEMALE, date(2024, 1, 1))
+
+
+@pytest.fixture
+def fake_gemini_response():
+    def _fake(mock_genai, matches):
+        mock_genai.Client.return_value.interactions.create.return_value.output_text = (
+            json.dumps({"matches": matches})
+        )
+
+    return _fake
