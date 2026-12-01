@@ -9,7 +9,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('core', '0007_seed_breeds'),
+        ('core', '0008_alter_cat_price_alter_cat_status'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
