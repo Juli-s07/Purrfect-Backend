@@ -70,17 +70,17 @@ def build_candidates(sex=None, max_price=None, country_code=None, breed_id=None)
 def build_prompt(preferences, candidates):
 
     return f"""
-Ти помічник з підбору кота для усиновлення/купівлі.
-Обирай ТІЛЬКИ зі списку доступних котів нижче. Не вигадуй ID.
-Поверни до {TOP_N} найкращих метчів. Для кожного кота — не більше {MAX_REASONS} коротких причин,
-кожна до ~{REASON_MAX_LEN} символів.
-Пояснення (reasons) пиши українською, короткими фразами.
-Якщо жоден кіт не підходить — поверни порожній список matches.
+You are an assistant that helps users find a cat for purchase.
+Choose ONLY from the available cats listed below. Do not invent IDs.
+Return up to {TOP_N} best matches. For each cat, provide no more than {MAX_REASONS} short reasons,
+each up to ~{REASON_MAX_LEN} characters.
+Write reasons in English, as short phrases.
+If no cat is a good fit, return an empty matches list.
 
-Побажання користувача:
+User preferences:
 {preferences}
 
-Доступні коти (JSON):
+Available cats (JSON):
 {json.dumps(candidates, ensure_ascii=False)}
 """.strip()
 
