@@ -22,6 +22,15 @@ class BreederShortSerializer(serializers.ModelSerializer):
     class Meta:
         model = Breeder
         fields = ["id", "name", "country_code", "city"]
+        
+class AiMatchQuerySerializer(serializers.Serializer):
+    preferences = serializers.CharField(trim_whitespace=True, allow_blank=False)
+    sex = serializers.ChoiceField(choices=Cat.Sex.choices, required=False)
+    max_price = serializers.IntegerField(required=False, min_value=0)
+    country_code = serializers.CharField(required=False, min_length=2, max_length=2)
+
+    def validate_country_code(self, value):
+        return value.upper()
 
 class CatQuerySerializer(serializers.Serializer):
     search = serializers.CharField(required=False)
