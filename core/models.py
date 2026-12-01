@@ -3,6 +3,9 @@ from django.core.exceptions import ValidationError
 from django.conf import settings
 from django_countries.fields import CountryField
 
+from django.contrib.auth import get_user_model
+User = get_user_model()
+
 class Breeder(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="breeder")
     name = models.CharField(max_length=150)
@@ -96,3 +99,9 @@ class BreederApplication(models.Model):
                 name = "unique_pending_application_per_user",
             )
         ]
+
+def reset_breeder_user(user_id):
+    User.objects.filter(pk=user_id, role=User.Role.BREEDER).update(role=User.Role.USER)
+    BreederApplication.objects.filter(
+        user_id=user_id, status=BreederApplication.Status.APPROVED
+    ).delete()
