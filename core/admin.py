@@ -2,7 +2,7 @@ from django.db import IntegrityError
 from .application_review import approve_application, reject_application
 from .exceptions import ConflictError
 from django.contrib import admin, messages
-from .models import Cat, Breeder, Breed, BreederApplication
+from .models import Cat, Breeder, Breed, BreederApplication, reset_breeder_user
 
 @admin.register(Cat)
 class CatAdmin(admin.ModelAdmin):
@@ -17,7 +17,19 @@ class CatAdmin(admin.ModelAdmin):
         ("Sale", {"fields": ("price", "status", "photo_url", "description")}),
     )
 
-admin.site.register(Breeder)
+@admin.register(Breeder)
+class BreederAdmin(admin.ModelAdmin):
+    def delete_model(self, request, obj):          # видалення одного запису
+        user_id = obj.user_id
+        super().delete_model(request, obj)
+        reset_breeder_user(user_id)
+
+    def delete_queryset(self, request, queryset):  # масове видалення
+        user_ids = list(queryset.values_list("user_id", flat=True))
+        super().delete_queryset(request, queryset)
+        for uid in user_ids:
+            reset_breeder_user(uid)
+
 admin.site.register(Breed)
 
 @admin.register(BreederApplication)
