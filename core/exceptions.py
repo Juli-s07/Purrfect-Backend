@@ -6,6 +6,11 @@ class ConflictError(APIException):
     status_code = 409
     default_detail = 'Conflict'
     default_code = 'conflict'
+    
+class GeminiUnavailable(APIException):
+    status_code = 503
+    default_detail = "AI match service is temporarily unavailable"
+    default_code = "gemini_unavailable"
 
 def custom_exception_handler(exc, context):
     response = exception_handler(exc, context)
