@@ -6,7 +6,7 @@ from django_countries.serializer_fields import CountryField
 from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
 
-from .models import Breed, Breeder, Cat
+from .models import Breed, Breeder, Cat, BreederApplication
 
 logger = logging.getLogger(__name__)
 User = get_user_model()
@@ -129,3 +129,12 @@ class BreederSerializer(serializers.ModelSerializer):
     class Meta:
         model = Breeder
         fields = ["id", "user_id", "name", "country_code", "city", "phone", "email", "description", "cats"]
+
+class BreederApplicationSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = BreederApplication
+        fields = [
+            "id", "name", "country_code", "city", "phone", "description",
+            "status", "admin_comment", "created_at", "reviewed_at",
+        ]
+        read_only_fields = ["id", "status", "admin_comment", "created_at", "reviewed_at"]
