@@ -4,8 +4,9 @@ import pytest
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
 
-from core.models import Breed, Breeder, Cat
+from core.models import Breed, Breeder, Cat, BreederApplication
 
+User = get_user_model()
 
 @pytest.fixture
 def breeder(db):
@@ -13,6 +14,7 @@ def breeder(db):
         username="testbreeder",
         email="breeder@example.com",
         password="pass12345",
+        role = User.Role.BREEDER,
     )
     return Breeder.objects.create(
         user=user,
@@ -85,3 +87,69 @@ def cat_payload():
         return payload
 
     return _cat_payload
+
+
+@pytest.fixture
+def user(db) -> User:
+    return User.objects.create_user(
+        username = "user",
+        password = "bAC78bge",
+        email = "user@gmail.com",
+        role=User.Role.USER,
+    )
+
+@pytest.fixture
+def user_client(user) -> APIClient:
+    client = APIClient()
+    client.force_authenticate(user=user)
+    return client
+
+
+@pytest.fixture
+def breeder_client(breeder) -> APIClient:
+    client = APIClient()
+    client.force_authenticate(user=breeder.user)
+    return client
+
+@pytest.fixture
+def admin(db) -> User:
+    return User.objects.create_user(
+        username = "admin",
+        password = "1234",
+        email = "admin@gmail.com",
+        is_staff = True,
+    )
+
+@pytest.fixture
+def admin_client(admin) -> APIClient:
+    client = APIClient()
+    client.force_authenticate(user=admin)
+    return client
+
+@pytest.fixture
+def application_payload():
+    return {
+        "name": "Cattery",
+        "country_code": "UA",
+        "city": "Kyiv",
+        "phone": "+380991112233",
+    }
+
+@pytest.fixture
+def make_application():
+    def _make(user, status = BreederApplication.Status.PENDING, **extra):
+        data = {
+            "user": user,
+            "name": "My Cattery",
+            "country_code": "UA",
+            "city": "Kyiv",
+            "phone": "+380501234567",
+            "status": status,
+        }
+        data.update(extra)
+        return BreederApplication.objects.create(**data)
+    return _make
+
+@pytest.fixture
+def application(user, make_application):
+    return make_application(user)

@@ -1,7 +1,7 @@
 from django.contrib import admin
 
 from django.contrib import admin
-from .models import Cat, Breeder, Breed
+from .models import Cat, Breeder, Breed, BreederApplication
 
 @admin.register(Cat)
 class CatAdmin(admin.ModelAdmin):
@@ -18,3 +18,46 @@ class CatAdmin(admin.ModelAdmin):
 
 admin.site.register(Breeder)
 admin.site.register(Breed)
+
+@admin.register(BreederApplication)
+class BreederApplicationAdmin(admin.ModelAdmin):
+    list_display = ("name", "user", "country_code", "city", "status", "created_at", "reviewed_by")
+    list_filter = ("status", "country_code")
+    search_fields = ("name", "city", "phone", "user__username", "user__email")
+    ordering = ("-created_at",)
+    actions = ["approve_selected", "reject_selected"]
+
+    readonly_fields = (
+        "user", "name", "country_code", "city", "phone", "description",
+        "status", "created_at", "reviewed_at", "reviewed_by",
+    )
+    fields = readonly_fields + ("admin_comment",)
+
+    def has_add_permission(self, request):
+        return False
+
+    @admin.action(description="Approve selected applications")
+    def approve_selected(self, request, queryset):
+        approved = 0
+        for application in queryset.filter(status=BreederApplication.Status.PENDING):
+            try:
+                approve_application(application, request.user)
+                approved += 1
+            except (ConflictError, IntegrityError) as exc:
+                self.message_user(
+                    request, f"{application.name}: could not approve ({exc})", messages.ERROR
+                )
+        if approved:
+            self.message_user(request, f"Approved: {approved}", messages.SUCCESS)
+
+    @admin.action(description="Reject selected applications")
+    def reject_selected(self, request, queryset):
+        rejected = 0
+        for application in queryset.filter(status=BreederApplication.Status.PENDING):
+            try:
+                reject_application(application, request.user, application.admin_comment)
+                rejected += 1
+            except ConflictError as exc:
+                self.message_user(request, f"{application.name}: {exc}", messages.ERROR)
+        if rejected:
+            self.message_user(request, f"Rejected: {rejected}", messages.SUCCESS)

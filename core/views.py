@@ -1,4 +1,6 @@
 from collections import deque
+
+from django.db.migrations import serializer
 from django.db.models import ProtectedError
 from django.shortcuts import get_object_or_404
 
@@ -8,16 +10,20 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .ai_match import find_matches
+from .application_review import approve_application, reject_application
 from .exceptions import ConflictError
-from .models import Cat, Breed, Breeder
-from .serializers import CatSerializer, CatShortSerializer, CatListResponseSerializer, BreedSerializer, BreederSerializer, BreederShortSerializer, \
-    CatQuerySerializer, AiMatchQuerySerializer
+from .models import Cat, Breed, Breeder, BreederApplication
+from .serializers import CatSerializer, CatShortSerializer, CatListResponseSerializer, BreedSerializer, BreederSerializer, BreederShortSerializer, 
+  CatQuerySerializer, AiMatchQuerySerializer, BreederApplicationSerializer
 
 from .pedigree import build_family_tree
-from .permissions import IsAdminOrReadOnly, IsBreederOrAdminOrReadOnly, IsOwnerBreederOrAdminOrReadOnly
-from rest_framework.permissions import AllowAny
+from .permissions import IsAdminOrReadOnly, IsBreederOrAdminOrReadOnly, IsOwnerBreederOrAdminOrReadOnly, IsBreeder
+from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
 
 from .content import HOME, FOR_BUYERS, FOR_BREEDERS, CONTACTS
+
+from django.contrib.auth import get_user_model
+User = get_user_model()
 
 def is_duplicate(errors, field):
     return any(error.code == "unique" for error in errors.get(field, []))
@@ -289,7 +295,68 @@ class BreedDetailView(APIView):
             raise ConflictError("Cannot delete breed: there are cats attached to this breed")
         return Response(status=status.HTTP_204_NO_CONTENT)
     
-    
+
+class BreederApplicationCreateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        if request.user.role == User.Role.BREEDER:
+            raise ConflictError("You are already a breeder")
+        if request.user.breeder_applications.filter(status="pending").exists():
+            raise ConflictError("You already have a pending application")
+
+        serializer = BreederApplicationSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save(user=request.user)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+class MyApplicationListView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        applications = request.user.breeder_applications.order_by("-created_at")
+        serializer = BreederApplicationSerializer(applications, many=True)
+        return Response(serializer.data)
+
+class AdminPendingApplicationsView(APIView):
+    permission_classes = [IsAdminUser]
+
+    def get(self, request):
+        applications = BreederApplication.objects.filter(status="pending")
+        serializer = BreederApplicationSerializer(applications, many=True)
+        return Response(serializer.data)
+
+class AdminApplicationApproveView(APIView):
+    permission_classes = [IsAdminUser]
+
+    def post(self, request, pk):
+        application = get_object_or_404(BreederApplication, pk=pk)
+        breeder = approve_application(application, request.user)
+        serializer = BreederSerializer(breeder)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+class AdminApplicationRejectView(APIView):
+    permission_classes = [IsAdminUser]
+
+    def post(self, request, pk):
+        application = get_object_or_404(BreederApplication, pk=pk)
+        reject_application(application, request.user, request.data.get("admin_comment", ""))
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+class MyBreederInfoView(APIView):
+    permission_classes = [IsBreeder]
+
+    def get(self, request):
+        serializer = BreederSerializer(request.user.breeder)
+        return Response(serializer.data)
+
+    def patch(self, request):
+        serializer = BreederSerializer(request.user.breeder, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save(user=request.user)
+        return Response(serializer.data)
+
+      
 class AiMatchView(APIView):
     permission_classes = [AllowAny]
     throttle_scope = "ai_match"
@@ -310,4 +377,3 @@ class AiMatchView(APIView):
                 for match in matches
             ],
         })
-    
