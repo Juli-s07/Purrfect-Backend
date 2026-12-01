@@ -12,7 +12,7 @@ from rest_framework.views import APIView
 from .ai_match import find_matches
 from .application_review import approve_application, reject_application
 from .exceptions import ConflictError
-from .models import Cat, Breed, Breeder, BreederApplication
+from .models import Cat, Breed, Breeder, BreederApplication, reset_breeder_user
 from .serializers import CatSerializer, CatShortSerializer, CatListResponseSerializer, BreedSerializer, BreederSerializer, BreederShortSerializer, 
   CatQuerySerializer, AiMatchQuerySerializer, BreederApplicationSerializer
 
@@ -249,6 +249,7 @@ class BreederDetailView(APIView):
         self.check_object_permissions(request, breeder)
         try:
             breeder.delete()
+            reset_breeder_user(breeder.user_id)
         except ProtectedError:
             return Response(
                 {"detail": "Cannot delete breeder: there are cats attached to this breeder",
