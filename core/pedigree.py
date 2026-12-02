@@ -4,11 +4,11 @@ from collections import defaultdict
 from datetime import date
 
 
-def _sort_key(cat):
-    return (getattr(cat, "birth_date", None) or date.max, cat.pk)
+def _birth_order(cat):
+    return (cat.birth_date or date.max, cat.pk)
 
 
-def _reference(cat):
+def _cat_reference(cat):
     if cat is None:
         return None
     return {
@@ -18,64 +18,44 @@ def _reference(cat):
         "breed": cat.breed.name,
         "photo_url": cat.photo_url,
         "status": cat.status,
-        "birth_date": getattr(cat, "birth_date", None),
+        "birth_date": cat.birth_date,
     }
 
 
-def _node(cat, mother, father):
-    node = _reference(cat)
-    node["mother"] = _reference(mother)
-    node["father"] = _reference(father)
-    node["children"] = []
-    return node
+def _tree_levels(tree):
+    levels = []
+    generation = [tree]
+    while generation:
+        levels.append(generation)
+        generation = [child for node in generation for child in node["children"]]
+    return levels
 
 
-_ROOT_FIELDS = ("id", "name", "sex", "breed", "photo_url", "status", "birth_date")
+def _collect_breeder_ids(node, breeder_ids, found):
+    if node["id"] in breeder_ids:
+        found.add(node["id"])
+    for parent in (node["mother"], node["father"]):
+        if parent and parent["id"] in breeder_ids:
+            found.add(parent["id"])
+    for child in node["children"]:
+        _collect_breeder_ids(child, breeder_ids, found)
 
 
-def _reference_from_node(node):
-    return {field: node[field] for field in _ROOT_FIELDS}
-
-
-def _copy_subtree(node):
-    return {
-        "id": node["id"],
-        "name": node["name"],
-        "sex": node["sex"],
-        "breed": node["breed"],
-        "photo_url": node["photo_url"],
-        "status": node["status"],
-        "birth_date": node["birth_date"],
-        "mother": node["mother"],
-        "father": node["father"],
-        "children": [_copy_subtree(child) for child in node["children"]],
-    }
-
-
-def _slice_tree(node, level, threshold):
-    if level < threshold:
-        kept = []
-        for child in node["children"]:
-            kept.extend(_slice_tree(child, level + 1, threshold))
-        return kept
-    return [_copy_subtree(node)]
-
-
-def build_family_tree(cats, max_depth=None):
+def build_family_tree(breeder_cats, max_depth=None):
     """
-    Group cats into families and build one nested tree per family.
+    Group breeder cats into families and build one nested tree per family.
 
-    The mother is the main branch; a father from the same family is kept
-    as a reference on the child, so a cat is never duplicated in the tree.
+    Only breeder cats become nodes/roots. External parents stay as
+    mother/father references in nodes, but do not become separate trees.
+    Direct shared external parents group cats into one family.
     """
-    cats = list(cats)
-    by_id = {cat.pk: cat for cat in cats}
-    if not by_id:
-        return []
+    breeder_cats = list(breeder_cats)
+    by_id = {cat.pk: cat for cat in breeder_cats}
+    breeder_ids = set(by_id)
 
-    ids = {}
-    parents = {}
+    ids = {pk: pk for pk in by_id}
     children = defaultdict(list)
+    external_groups = defaultdict(list)
 
     def find(pk):
         while ids[pk] != pk:
@@ -88,22 +68,22 @@ def build_family_tree(cats, max_depth=None):
         if ra != rb:
             ids[rb] = ra
 
-    for cat in cats:
-        ids[cat.pk] = cat.pk
+    for cat in breeder_cats:
+        for pid in (cat.mother_id, cat.father_id):
+            if pid in breeder_ids:
+                union(cat.pk, pid)
+            elif pid is not None:
+                external_groups[pid].append(cat.pk)
 
-    for cat in cats:
-        mother = by_id.get(getattr(cat, "mother_id", None))
-        father = by_id.get(getattr(cat, "father_id", None))
-        parents[cat.pk] = (mother, father)
-        for parent in (mother, father):
-            if parent is not None:
-                union(cat.pk, parent.pk)
-        if mother is not None:
-            primary = mother
-        elif getattr(cat, "mother_id", None) is None:
-            primary = father
-        else:
-            primary = None
+    for group in external_groups.values():
+        first = group[0]
+        for other in group[1:]:
+            union(first, other)
+
+    for cat in breeder_cats:
+        mother = by_id.get(cat.mother_id)
+        father = by_id.get(cat.father_id)
+        primary = mother or father
         if primary is not None:
             children[primary.pk].append(cat)
 
@@ -111,74 +91,68 @@ def build_family_tree(cats, max_depth=None):
     for pk, cat in by_id.items():
         components[find(pk)].append(cat)
 
-    def node(cat, depth, visited):
-        result = _node(cat, *parents[cat.pk])
-        for child in sorted(children.get(cat.pk, []), key=_sort_key):
-                if child.pk in visited:
-                    continue
-                visited.add(child.pk)
-                result["children"].append(node(child, depth + 1, visited))
-        return result
+    def build_node(cat, visited):
+        visited.add(cat.pk)
+        node = _cat_reference(cat)
+        node["mother"] = _cat_reference(cat.mother)
+        node["father"] = _cat_reference(cat.father)
+        node["children"] = []
+        for child in sorted(children.get(cat.pk, []), key=_birth_order):
+            if child.pk not in visited:
+                node["children"].append(build_node(child, visited))
+        return node
 
-    def depth_of(result):
-        if not result["children"]:
-            return 1
-        return 1 + max(depth_of(child) for child in result["children"])
-
-    def count_nodes(result):
-        return 1 + sum(count_nodes(child) for child in result["children"])
     families = []
     for members in components.values():
-        members = sorted(members, key=_sort_key)
-        member_ids = {cat.pk for cat in members}
+        members = sorted(members, key=_birth_order)
         roots = [
             cat for cat in members
-            if getattr(cat, "mother_id", None) not in member_ids
+            if cat.mother_id not in breeder_ids and cat.father_id not in breeder_ids
         ]
         if not roots:
             roots = [members[0]]
-        roots = sorted(roots, key=_sort_key)
 
         visited = set()
-        full_trees = []
-        roots_with_trees = []
+        built = []
         for root in roots:
             if root.pk in visited:
                 continue
-            visited.add(root.pk)
-            tree = node(root, 0, visited)
-            # Корінь без дітей у родині з кількох котів це батько,
-            # який уже показаний посиланням у вузлі дитини
-            if not tree["children"] and len(members) > 1:
-                continue
-            full_trees.append(tree)
-            roots_with_trees.append(root)
+            built.append(build_node(root, visited))
 
-        if max_depth is None:
-            sliced_trees = full_trees
-            sliced_roots = [_reference(root) for root in roots_with_trees]
-        else:
-            sliced_trees = []
-            sliced_roots = []
-            for root, tree in zip(roots_with_trees, full_trees):
-                max_level = depth_of(tree) - 1
-                if max_depth >= max_level + 1:
-                    sliced_trees.append(tree)
-                    sliced_roots.append(_reference(root))
-                else:
-                    threshold = max_level - max_depth + 1
-                    sliced = _slice_tree(tree, 0, threshold)
-                    sliced_trees.extend(sliced)
-                    sliced_roots.extend(
-                        _reference_from_node(node) for node in sliced)
+        referenced = set()
+        for tree in built:
+            refs = set()
+            _collect_breeder_ids(tree, breeder_ids, refs)
+            refs.discard(tree["id"])
+            referenced.update(refs)
+
+        trees = []
+        cats_count_ids = set()
+        generations = 0
+        for tree in built:
+            if not tree["children"] and len(members) > 1 and tree["id"] in referenced:
+                continue
+            levels = _tree_levels(tree)
+            if max_depth is not None:
+                levels = levels[-max_depth:]
+            trees.extend(levels[0])
+            for level in levels:
+                for node in level:
+                    cats_count_ids.add(node["id"])
+                    for parent in (node["mother"], node["father"]):
+                        if parent and parent["id"] in breeder_ids:
+                            cats_count_ids.add(parent["id"])
+            generations = max(generations, len(levels))
+
+        if not trees:
+            continue
 
         families.append({
-            "id": min(root["id"] for root in sliced_roots),
-            "roots": sliced_roots,
-            "trees": sliced_trees,
-            "cats_count": sum(count_nodes(tree) for tree in sliced_trees),
-            "generations": max(
-                (depth_of(tree) for tree in sliced_trees), default=1),
+            "id": min(tree["id"] for tree in trees),
+            "roots": [_cat_reference(by_id[tree["id"]]) for tree in trees],
+            "trees": trees,
+            "cats_count": len(cats_count_ids),
+            "generations": generations,
         })
 
     return sorted(families, key=lambda family: family["id"])

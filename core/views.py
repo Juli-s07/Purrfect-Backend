@@ -1,5 +1,3 @@
-from collections import deque
-
 from django.db.migrations import serializer
 from django.db.models import ProtectedError
 from django.shortcuts import get_object_or_404
@@ -180,30 +178,12 @@ class BreederPedigreeView(APIView):
                 raise ValidationError(
                     {"max_depth": ["Must be between 1 and 50."]})
 
-        breeder_cats = list(
-            Cat.objects.filter(breeder_id=pk).select_related(
-                "mother", "father", "breed"))
-
-        # Збираємо всіх предків без обмеження: обмеження застосовується
-        # вже до готового дерева, щоб не втратити потрібні гілки.
-        cat_ids = {cat.pk for cat in breeder_cats}
-        queue = deque(cat_ids)
-
-        while queue:
-            cat_id = queue.popleft()
-            cat = Cat.objects.select_related("mother", "father").get(pk=cat_id)
-            for parent_id in (cat.mother_id, cat.father_id):
-                if parent_id is None or parent_id in cat_ids:
-                    continue
-                cat_ids.add(parent_id)
-                queue.append(parent_id)
-
-        cats = list(Cat.objects.filter(pk__in=cat_ids).select_related(
-            "mother", "father", "breed"))
+        breeder_cats = Cat.objects.filter(breeder_id=pk).select_related(
+            "breed", "mother__breed", "father__breed")
 
         return Response({
             "breeder": BreederShortSerializer(breeder).data,
-            "families": build_family_tree(cats, max_depth=max_depth),
+            "families": build_family_tree(breeder_cats, max_depth=max_depth),
         })
 
 
