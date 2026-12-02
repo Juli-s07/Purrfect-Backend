@@ -147,11 +147,14 @@ def test_breeder_pedigrees_include_sold(api, breed, breeder, make_cat):
     assert _tree_ids(family["trees"][0]) == [sold.pk]
 
 
-def test_breeder_pedigrees_include_external_ancestor(
+def test_breeder_pedigrees_external_ancestor_is_reference_only(
     api, breed, breeder, other_breeder, make_cat
 ):
+    great_grandmother = make_cat(
+        breed, other_breeder, "Great-grandma", Cat.Sex.FEMALE, date(2016, 1, 1))
     grandmother = make_cat(
-        breed, other_breeder, "Grandma", Cat.Sex.FEMALE, date(2018, 1, 1))
+        breed, other_breeder, "Grandma", Cat.Sex.FEMALE, date(2018, 1, 1),
+        mother=great_grandmother)
     child = make_cat(
         breed, breeder, "Baby", Cat.Sex.FEMALE, date(2024, 1, 1),
         mother=grandmother)
@@ -159,10 +162,70 @@ def test_breeder_pedigrees_include_external_ancestor(
     response = api.get(f"/api/breeders/{breeder.pk}/pedigrees/")
 
     assert response.status_code == 200
-    family = response.data["families"][0]
-    assert [root["id"] for root in family["roots"]] == [grandmother.pk]
-    assert family["trees"][0]["id"] == grandmother.pk
-    assert family["trees"][0]["children"][0]["id"] == child.pk
+    family, = response.data["families"]
+    assert [root["id"] for root in family["roots"]] == [child.pk]
+    tree, = family["trees"]
+    assert _tree_ids(tree) == [child.pk]
+    assert tree["mother"]["id"] == grandmother.pk
+    assert family["cats_count"] == 1
+
+
+def test_breeder_pedigrees_group_siblings_with_shared_external_parent(
+    api, breed, breeder, other_breeder, make_cat
+):
+    external_father = make_cat(
+        breed, other_breeder, "Outside Dad", Cat.Sex.MALE, date(2018, 1, 1))
+    first = make_cat(
+        breed, breeder, "First", Cat.Sex.FEMALE, date(2022, 1, 1),
+        father=external_father)
+    second = make_cat(
+        breed, breeder, "Second", Cat.Sex.MALE, date(2023, 1, 1),
+        father=external_father)
+
+    response = api.get(f"/api/breeders/{breeder.pk}/pedigrees/")
+
+    assert response.status_code == 200
+    family, = response.data["families"]
+    assert {root["id"] for root in family["roots"]} == {first.pk, second.pk}
+    assert len(family["trees"]) == 2
+    ids = []
+    for tree in family["trees"]:
+        ids.extend(_tree_ids(tree))
+    assert set(ids) == {first.pk, second.pk}
+    assert all(tree["father"]["id"] == external_father.pk for tree in family["trees"])
+    assert family["cats_count"] == 2
+
+
+def test_breeder_pedigrees_external_grandparents_do_not_create_family(
+    api, breed, breeder, other_breeder, make_cat
+):
+    external_grandma = make_cat(
+        breed, other_breeder, "Grandma", Cat.Sex.FEMALE, date(2016, 1, 1))
+    external_grandpa = make_cat(
+        breed, other_breeder, "Grandpa", Cat.Sex.MALE, date(2016, 1, 1))
+    make_cat(
+        breed, other_breeder, "Uncle", Cat.Sex.MALE, date(2019, 1, 1),
+        mother=external_grandma, father=external_grandpa)
+
+    mother = make_cat(
+        breed, breeder, "Mother", Cat.Sex.FEMALE, date(2020, 1, 1))
+    father = make_cat(
+        breed, breeder, "Father", Cat.Sex.MALE, date(2020, 1, 1),
+        mother=external_grandma, father=external_grandpa)
+    daughter = make_cat(
+        breed, breeder, "Daughter", Cat.Sex.FEMALE, date(2024, 1, 1),
+        mother=mother, father=father)
+
+    response = api.get(f"/api/breeders/{breeder.pk}/pedigrees/")
+
+    assert response.status_code == 200
+    family, = response.data["families"]
+    assert [root["id"] for root in family["roots"]] == [mother.pk]
+    tree, = family["trees"]
+    assert _tree_ids(tree) == [mother.pk, daughter.pk]
+    assert tree["children"][0]["father"]["id"] == father.pk
+    assert family["cats_count"] == 3
+    assert family["generations"] == 2
 
 
 def test_breeder_pedigrees_unknown_breeder(api):
