@@ -22,7 +22,7 @@ class BreederShortSerializer(serializers.ModelSerializer):
     class Meta:
         model = Breeder
         fields = ["id", "name", "country_code", "city"]
-        
+
 class AiMatchQuerySerializer(serializers.Serializer):
     preferences = serializers.CharField(trim_whitespace=True, allow_blank=False)
     sex = serializers.ChoiceField(choices=Cat.Sex.choices, required=False)
@@ -32,7 +32,7 @@ class AiMatchQuerySerializer(serializers.Serializer):
 
     def validate_country_code(self, value):
         return value.upper()
-    
+
     def validate_breed_id(self, value):
         if not Breed.objects.filter(pk=value).exists():
             raise serializers.ValidationError("Breed does not exist.")
@@ -49,7 +49,7 @@ class CatQuerySerializer(serializers.Serializer):
     sort_by = serializers.ChoiceField(choices=["price", "created_at"], default="created_at")
     order = serializers.ChoiceField(choices=["asc", "desc"], default="desc")
     page = serializers.IntegerField(min_value=1, default=1)
-    limit = serializers.IntegerField(min_value=1, max_value=100, default=10)
+    limit = serializers.IntegerField(min_value=1, max_value=100, default=12)
 
     def validate(self, attrs):
         if "min_price" in attrs and "max_price" in attrs and attrs["min_price"] > attrs["max_price"]:
