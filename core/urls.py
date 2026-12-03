@@ -15,6 +15,7 @@ urlpatterns = [
     path("breeds/<int:pk>/", views.BreedDetailView.as_view()),
     path("for-buyers/", views.Buyers.as_view()),
     path("ai/match/", views.AiMatchView.as_view()),
+    path("cat-fact/", views.CatFactView.as_view()),
     path("for-breeders/", views.Breeders.as_view()),
     path("contacts/", views.Contacts.as_view()),
 

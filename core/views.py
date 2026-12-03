@@ -9,6 +9,7 @@ from rest_framework.views import APIView
 
 from .ai_match import find_matches
 from .application_review import approve_application, reject_application
+from .cat_facts import get_random_cat_fact
 from .exceptions import ConflictError
 from .models import Cat, Breed, Breeder, BreederApplication, reset_breeder_user
 from .serializers import CatSerializer, CatShortSerializer, CatListResponseSerializer, BreedSerializer, BreederSerializer, BreederShortSerializer, CatQuerySerializer, AiMatchQuerySerializer, BreederApplicationSerializer
@@ -65,6 +66,12 @@ class Contacts(APIView):
 
     def get(self, request):
         return Response(CONTACTS)
+
+class CatFactView(APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        return Response({"fact": get_random_cat_fact()})
 
 class CatListView(APIView):
     permission_classes = [IsBreederOrAdminOrReadOnly]
