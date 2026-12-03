@@ -92,6 +92,8 @@ class CatListView(APIView):
             cats = cats.filter(price__lte=p["max_price"])
         if "status" in p:
             cats = cats.filter(status=p["status"])
+        else:
+            cats = cats.exclude(status__in=[Cat.Status.SOLD, Cat.Status.NOT_FOR_SALE])
 
         sort_fields = {"price": "price", "created_at": "created_at"}
         field = sort_fields[p["sort_by"]]
@@ -294,7 +296,7 @@ class BreedDetailView(APIView):
         except ProtectedError:
             raise ConflictError("Cannot delete breed: there are cats attached to this breed")
         return Response(status=status.HTTP_204_NO_CONTENT)
-    
+
 
 class BreederApplicationCreateView(APIView):
     permission_classes = [IsAuthenticated]
@@ -356,17 +358,17 @@ class MyBreederInfoView(APIView):
         serializer.save(user=request.user)
         return Response(serializer.data)
 
-      
+
 class AiMatchView(APIView):
     permission_classes = [AllowAny]
     throttle_scope = "ai_match"
-    
+
     def post(self, request):
         serializer = AiMatchQuerySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        
+
         matches = find_matches(**serializer.validated_data)
-        
+
         return Response({
             "count": len(matches),
             "matches": [
