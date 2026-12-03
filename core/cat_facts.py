@@ -1,16 +1,21 @@
 import json
 from urllib.error import URLError
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 from .exceptions import CatFactUnavailable
 
 CAT_FACTS_URL = "https://catfact.ninja/fact"
 CAT_FACTS_TIMEOUT = 5
+CAT_FACTS_USER_AGENT = "PurrfectBackend/1.0"
 
 
 def get_random_cat_fact():
+    request = Request(
+        CAT_FACTS_URL,
+        headers={"User-Agent": CAT_FACTS_USER_AGENT},
+    )
     try:
-        with urlopen(CAT_FACTS_URL, timeout=CAT_FACTS_TIMEOUT) as response:
+        with urlopen(request, timeout=CAT_FACTS_TIMEOUT) as response:
             data = json.load(response)
     except (URLError, TimeoutError, ValueError) as exc:
         raise CatFactUnavailable from exc

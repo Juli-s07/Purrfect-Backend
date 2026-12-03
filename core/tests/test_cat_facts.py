@@ -18,6 +18,18 @@ def test_cat_fact_success(api):
     assert response.data == {"fact": "Cats purr."}
 
 
+def test_cat_fact_sends_user_agent(api):
+    with patch("core.cat_facts.urlopen") as mock_urlopen:
+        mock_urlopen.return_value.__enter__.return_value.read.return_value = (
+            b'{"fact": "Cats purr."}'
+        )
+
+        api.get(CAT_FACT_URL)
+
+    request = mock_urlopen.call_args.args[0]
+    assert request.get_header("User-agent") == "PurrfectBackend/1.0"
+
+
 def test_cat_fact_unavailable_when_api_fails(api):
     with patch("core.cat_facts.urlopen", side_effect=URLError("down")):
         response = api.get(CAT_FACT_URL)
