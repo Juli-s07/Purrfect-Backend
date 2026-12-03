@@ -19,6 +19,7 @@ def _cat_reference(cat):
         "photo_url": cat.photo_url,
         "status": cat.status,
         "birth_date": cat.birth_date,
+        "breeder_id": cat.breeder_id,
     }
 
 

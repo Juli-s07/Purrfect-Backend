@@ -168,6 +168,8 @@ def test_breeder_pedigrees_external_ancestor_is_reference_only(
     assert _tree_ids(tree) == [child.pk]
     assert tree["mother"]["id"] == grandmother.pk
     assert family["cats_count"] == 1
+    assert tree["breeder_id"] == breeder.pk
+    assert tree["mother"]["breeder_id"] == other_breeder.pk
 
 
 def test_breeder_pedigrees_group_siblings_with_shared_external_parent(
