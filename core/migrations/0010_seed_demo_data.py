@@ -8,7 +8,6 @@ SQL = (Path(__file__).parent / "sql" / "seed_data.sql").read_text(encoding="utf-
 REVERSE_SQL = """
 DELETE FROM core_cat WHERE id BETWEEN 1 AND 34;
 DELETE FROM core_breeder WHERE id BETWEEN 1 AND 5;
-DELETE FROM core_breed WHERE id BETWEEN 1 AND 4;
 DELETE FROM users_user WHERE id BETWEEN 101 AND 105;
 """
 

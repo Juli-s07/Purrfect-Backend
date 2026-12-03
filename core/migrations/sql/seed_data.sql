@@ -22,16 +22,7 @@ VALUES
     (105, '!', NULL, FALSE, 'berlin_coon',  'Anna',     'Schneider', 'berlin.coon@example.com',   FALSE, TRUE, '2026-01-14 10:00:00', 'breeder');
 
 -- ---------------------------------------------------------------------
--- 2. BREEDS
--- ---------------------------------------------------------------------
-INSERT INTO core_breed (id, name, created_at) VALUES
-    (1, 'Maine Coon',        '2026-01-10 10:00:00'),
-    (2, 'British Shorthair', '2026-01-10 10:00:00'),
-    (3, 'Ragdoll',           '2026-01-10 10:00:00'),
-    (4, 'Bengal',            '2026-01-10 10:00:00');
-
--- ---------------------------------------------------------------------
--- 3. BREEDERS
+-- 2. BREEDERS
 -- ---------------------------------------------------------------------
 INSERT INTO core_breeder
     (id, user_id, name, country_code, city, phone, description, created_at)
@@ -43,7 +34,7 @@ VALUES
     (5, 105, 'Berlin Coon Haus','DE', 'Berlin', '+493012345678', 'Maine Coons of European and American lines. Genetic testing of all breeding cats.', '2026-01-14 10:05:00');
 
 -- ---------------------------------------------------------------------
--- 4. CATS
+-- 3. CATS
 --    Columns: id, name, sex, breed_id, breeder_id, birth_date, price (UAH),
 --             description, photo_url, status, mother_id, father_id, created_at
 --    Inserted by generation so that parents always exist before their kittens.
