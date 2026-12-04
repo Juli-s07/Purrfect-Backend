@@ -105,3 +105,14 @@ def reset_breeder_user(user_id):
     BreederApplication.objects.filter(
         user_id=user_id, status=BreederApplication.Status.APPROVED
     ).delete()
+
+class Favourite(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="favourites")
+    cat = models.ForeignKey(Cat, on_delete=models.CASCADE, related_name="favourited_by")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["user", "cat"], name="unique_favourite_per_user")
+        ]
