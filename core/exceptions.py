@@ -12,6 +12,11 @@ class GeminiUnavailable(APIException):
     default_detail = "AI match service is temporarily unavailable"
     default_code = "gemini_unavailable"
 
+class CatFactUnavailable(APIException):
+    status_code = 503
+    default_detail = "Cat facts service is temporarily unavailable"
+    default_code = "cat_facts_unavailable"
+
 def custom_exception_handler(exc, context):
     response = exception_handler(exc, context)
     if response is None:
