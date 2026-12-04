@@ -11,8 +11,10 @@ from .ai_match import find_matches
 from .application_review import approve_application, reject_application
 from .cat_facts import get_random_cat_fact
 from .exceptions import ConflictError
-from .models import Cat, Breed, Breeder, BreederApplication, reset_breeder_user
-from .serializers import CatSerializer, CatShortSerializer, CatListResponseSerializer, BreedSerializer, BreederSerializer, BreederShortSerializer, CatQuerySerializer, AiMatchQuerySerializer, BreederApplicationSerializer
+from .models import Cat, Breed, Breeder, BreederApplication, reset_breeder_user, Favourite
+from .serializers import (CatSerializer, CatShortSerializer, CatListResponseSerializer, BreedSerializer,
+                          BreederSerializer, BreederShortSerializer, CatQuerySerializer, AiMatchQuerySerializer,
+                          BreederApplicationSerializer, get_favourite_ids,)
 
 from .pedigree import build_family_tree
 from .permissions import IsAdminOrReadOnly, IsBreederOrAdminOrReadOnly, IsOwnerBreederOrAdminOrReadOnly, IsBreeder
@@ -110,7 +112,8 @@ class CatListView(APIView):
         page_items = cats[offset:offset + p["limit"]]
 
         return Response({
-            "items": CatShortSerializer(page_items, many=True).data,
+            "items": CatShortSerializer(page_items, many=True,
+                            context={"favourite_ids": get_favourite_ids(request)}).data,
             "page": p["page"],
             "limit": p["limit"],
             "total": total,
@@ -131,7 +134,7 @@ class CatDetailView(APIView):
 
     def get(self, request, pk):
         cat = get_object_or_404(Cat, pk=pk)
-        serializer = CatSerializer(cat)
+        serializer = CatSerializer(cat, context={"favourite_ids": get_favourite_ids(request)})
         return Response(serializer.data)
 
     def patch(self, request, pk):
@@ -366,3 +369,27 @@ class AiMatchView(APIView):
                 for match in matches
             ],
         })
+
+class CatFavouriteView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def put(self, request, pk):
+        cat = get_object_or_404(Cat, pk=pk)
+        _, created = Favourite.objects.get_or_create(user=request.user, cat=cat)
+        return Response(status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+
+    def delete(self, request, pk):
+        get_object_or_404(Cat, pk=pk)
+        Favourite.objects.filter(user=request.user, cat_id=pk).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class FavouriteListView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        favourites = (Favourite.objects.filter(user=request.user)
+                     .select_related("cat__breed"))
+        cats = [f.cat for f in favourites]
+        ids = {c.pk for c in cats}
+        return Response(CatShortSerializer(cats, many=True, context={"favourite_ids": ids}).data)
