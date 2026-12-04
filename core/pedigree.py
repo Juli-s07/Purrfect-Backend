@@ -107,7 +107,8 @@ def build_family_tree(breeder_cats, max_depth=None):
     for members in components.values():
         members = sorted(members, key=_birth_order)
         roots = [
-            cat for cat in members
+            cat
+            for cat in members
             if cat.mother_id not in breeder_ids and cat.father_id not in breeder_ids
         ]
         if not roots:
@@ -148,12 +149,14 @@ def build_family_tree(breeder_cats, max_depth=None):
         if not trees:
             continue
 
-        families.append({
-            "id": min(tree["id"] for tree in trees),
-            "roots": [_cat_reference(by_id[tree["id"]]) for tree in trees],
-            "trees": trees,
-            "cats_count": len(cats_count_ids),
-            "generations": generations,
-        })
+        families.append(
+            {
+                "id": min(tree["id"] for tree in trees),
+                "roots": [_cat_reference(by_id[tree["id"]]) for tree in trees],
+                "trees": trees,
+                "cats_count": len(cats_count_ids),
+                "generations": generations,
+            }
+        )
 
     return sorted(families, key=lambda family: family["id"])
