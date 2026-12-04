@@ -6,7 +6,7 @@ from django_countries.serializer_fields import CountryField
 from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
 
-from .models import Breed, Breeder, Cat, BreederApplication
+from .models import Breed, Breeder, Cat, BreederApplication, Favourite
 
 logger = logging.getLogger(__name__)
 User = get_user_model()
@@ -62,8 +62,20 @@ class CatParentSerializer(serializers.ModelSerializer):
         model = Cat
         fields = ["id", "name", "sex", "photo_url", "status"]
 
+def get_favourite_ids(request):
+    if request is None or not request.user.is_authenticated:
+        return set()
+    return set(Favourite.objects.filter(user=request.user).values_list("cat_id", flat=True))
 
-class CatSerializer(serializers.ModelSerializer):
+class FavouriteFlagMixin:
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        ids = self.context.get("favourite_ids")
+        if ids is not None:
+            data["is_favourite"] = instance.pk in ids
+        return data
+
+class CatSerializer(FavouriteFlagMixin, serializers.ModelSerializer):
     breed = BreedSerializer(read_only=True)
     breeder = BreederShortSerializer(read_only=True)
     mother = CatParentSerializer(read_only=True)
@@ -117,7 +129,7 @@ class CatSerializer(serializers.ModelSerializer):
         return attrs
 
 
-class CatShortSerializer(serializers.ModelSerializer):
+class CatShortSerializer(FavouriteFlagMixin, serializers.ModelSerializer):
     breed = BreedSerializer(read_only=True)
 
     class Meta:
@@ -153,3 +165,4 @@ class BreederApplicationSerializer(serializers.ModelSerializer):
             "status", "admin_comment", "created_at", "reviewed_at",
         ]
         read_only_fields = ["id", "status", "admin_comment", "created_at", "reviewed_at"]
+
