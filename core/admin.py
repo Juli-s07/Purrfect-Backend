@@ -1,8 +1,10 @@
+from django.contrib import admin, messages
 from django.db import IntegrityError
+
 from .application_review import approve_application, reject_application
 from .exceptions import ConflictError
-from django.contrib import admin, messages
-from .models import Cat, Breeder, Breed, BreederApplication, reset_breeder_user
+from .models import Breed, Breeder, BreederApplication, Cat, reset_breeder_user
+
 
 @admin.register(Cat)
 class CatAdmin(admin.ModelAdmin):
@@ -17,9 +19,10 @@ class CatAdmin(admin.ModelAdmin):
         ("Sale", {"fields": ("price", "status", "photo_url", "description")}),
     )
 
+
 @admin.register(Breeder)
 class BreederAdmin(admin.ModelAdmin):
-    def delete_model(self, request, obj):          # видалення одного запису
+    def delete_model(self, request, obj):  # видалення одного запису
         user_id = obj.user_id
         super().delete_model(request, obj)
         reset_breeder_user(user_id)
@@ -30,19 +33,37 @@ class BreederAdmin(admin.ModelAdmin):
         for uid in user_ids:
             reset_breeder_user(uid)
 
+
 admin.site.register(Breed)
+
 
 @admin.register(BreederApplication)
 class BreederApplicationAdmin(admin.ModelAdmin):
-    list_display = ("name", "user", "country_code", "city", "status", "created_at", "reviewed_by")
+    list_display = (
+        "name",
+        "user",
+        "country_code",
+        "city",
+        "status",
+        "created_at",
+        "reviewed_by",
+    )
     list_filter = ("status", "country_code")
     search_fields = ("name", "city", "phone", "user__username", "user__email")
     ordering = ("-created_at",)
     actions = ["approve_selected", "reject_selected"]
 
     readonly_fields = (
-        "user", "name", "country_code", "city", "phone", "description",
-        "status", "created_at", "reviewed_at", "reviewed_by",
+        "user",
+        "name",
+        "country_code",
+        "city",
+        "phone",
+        "description",
+        "status",
+        "created_at",
+        "reviewed_at",
+        "reviewed_by",
     )
     fields = readonly_fields + ("admin_comment",)
 
@@ -58,7 +79,9 @@ class BreederApplicationAdmin(admin.ModelAdmin):
                 approved += 1
             except (ConflictError, IntegrityError) as exc:
                 self.message_user(
-                    request, f"{application.name}: could not approve ({exc})", messages.ERROR
+                    request,
+                    f"{application.name}: could not approve ({exc})",
+                    messages.ERROR,
                 )
         if approved:
             self.message_user(request, f"Approved: {approved}", messages.SUCCESS)

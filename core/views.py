@@ -1,29 +1,46 @@
-from django.db.migrations import serializer
+from django.contrib.auth import get_user_model
 from django.db.models import ProtectedError
 from django.shortcuts import get_object_or_404
-
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
+from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .ai_match import find_matches
 from .application_review import approve_application, reject_application
 from .cat_facts import get_random_cat_fact
+from .content import CONTACTS, FOR_BREEDERS, FOR_BUYERS, HOME
 from .exceptions import ConflictError
-from .models import Cat, Breed, Breeder, BreederApplication, reset_breeder_user, Favourite
-from .serializers import (CatSerializer, CatShortSerializer, CatListResponseSerializer, BreedSerializer,
-                          BreederSerializer, BreederShortSerializer, CatQuerySerializer, AiMatchQuerySerializer,
-                          BreederApplicationSerializer, get_favourite_ids,)
-
+from .models import (
+    Breed,
+    Breeder,
+    BreederApplication,
+    Cat,
+    Favourite,
+    reset_breeder_user,
+)
 from .pedigree import build_family_tree
-from .permissions import IsAdminOrReadOnly, IsBreederOrAdminOrReadOnly, IsOwnerBreederOrAdminOrReadOnly, IsBreeder
-from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
+from .permissions import (
+    IsAdminOrReadOnly,
+    IsBreeder,
+    IsBreederOrAdminOrReadOnly,
+    IsOwnerBreederOrAdminOrReadOnly,
+)
+from .serializers import (
+    AiMatchQuerySerializer,
+    BreederApplicationSerializer,
+    BreederSerializer,
+    BreederShortSerializer,
+    BreedSerializer,
+    CatQuerySerializer,
+    CatSerializer,
+    CatShortSerializer,
+    get_favourite_ids,
+)
 
-from .content import HOME, FOR_BUYERS, FOR_BREEDERS, CONTACTS
-
-from django.contrib.auth import get_user_model
 User = get_user_model()
+
 
 def is_duplicate(errors, field):
     return any(error.code == "unique" for error in errors.get(field, []))
@@ -51,11 +68,13 @@ class HomeView(APIView):
     def get(self, request):
         return Response(HOME)
 
+
 class Buyers(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request):
         return Response(FOR_BUYERS)
+
 
 class Breeders(APIView):
     permission_classes = [AllowAny]
@@ -63,17 +82,20 @@ class Breeders(APIView):
     def get(self, request):
         return Response(FOR_BREEDERS)
 
+
 class Contacts(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request):
         return Response(CONTACTS)
 
+
 class CatFactView(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request):
         return Response({"fact": get_random_cat_fact()})
+
 
 class CatListView(APIView):
     permission_classes = [IsBreederOrAdminOrReadOnly]
@@ -109,15 +131,20 @@ class CatListView(APIView):
 
         total = cats.count()
         offset = (p["page"] - 1) * p["limit"]
-        page_items = cats[offset:offset + p["limit"]]
+        page_items = cats[offset : offset + p["limit"]]
 
-        return Response({
-            "items": CatShortSerializer(page_items, many=True,
-                            context={"favourite_ids": get_favourite_ids(request)}).data,
-            "page": p["page"],
-            "limit": p["limit"],
-            "total": total,
-        })
+        return Response(
+            {
+                "items": CatShortSerializer(
+                    page_items,
+                    many=True,
+                    context={"favourite_ids": get_favourite_ids(request)},
+                ).data,
+                "page": p["page"],
+                "limit": p["limit"],
+                "total": total,
+            }
+        )
 
     def post(self, request):
         data = request.data.copy()
@@ -134,7 +161,9 @@ class CatDetailView(APIView):
 
     def get(self, request, pk):
         cat = get_object_or_404(Cat, pk=pk)
-        serializer = CatSerializer(cat, context={"favourite_ids": get_favourite_ids(request)})
+        serializer = CatSerializer(
+            cat, context={"favourite_ids": get_favourite_ids(request)}
+        )
         return Response(serializer.data)
 
     def patch(self, request, pk):
@@ -187,16 +216,18 @@ class BreederPedigreeView(APIView):
             except ValueError:
                 raise ValidationError({"max_depth": ["Must be an integer."]})
             if max_depth < 1 or max_depth > 50:
-                raise ValidationError(
-                    {"max_depth": ["Must be between 1 and 50."]})
+                raise ValidationError({"max_depth": ["Must be between 1 and 50."]})
 
         breeder_cats = Cat.objects.filter(breeder_id=pk).select_related(
-            "breed", "mother__breed", "father__breed")
+            "breed", "mother__breed", "father__breed"
+        )
 
-        return Response({
-            "breeder": BreederShortSerializer(breeder).data,
-            "families": build_family_tree(breeder_cats, max_depth=max_depth),
-        })
+        return Response(
+            {
+                "breeder": BreederShortSerializer(breeder).data,
+                "families": build_family_tree(breeder_cats, max_depth=max_depth),
+            }
+        )
 
 
 class BreederListView(APIView):
@@ -213,8 +244,9 @@ class BreederListView(APIView):
             if is_duplicate(serializer.errors, "email"):
                 raise ConflictError("Breeder with this email already exists")
             raise ValidationError(serializer.errors)
-        breeder = serializer.save()
+        serializer.save()
         return Response(serializer.data, status=status.HTTP_201_CREATED)
+
 
 class BreederDetailView(APIView):
     permission_classes = [IsOwnerBreederOrAdminOrReadOnly]
@@ -243,8 +275,10 @@ class BreederDetailView(APIView):
             reset_breeder_user(breeder.user_id)
         except ProtectedError:
             return Response(
-                {"detail": "Cannot delete breeder: there are cats attached to this breeder",
-                    }, status=status.HTTP_409_CONFLICT
+                {
+                    "detail": "Cannot delete breeder: there are cats attached to this breeder",
+                },
+                status=status.HTTP_409_CONFLICT,
             )
         return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -263,8 +297,9 @@ class BreedListView(APIView):
             if is_duplicate(serializer.errors, "name"):
                 raise ConflictError("Breed with this name already exists")
             raise ValidationError(serializer.errors)
-        breed = serializer.save()
+        serializer.save()
         return Response(serializer.data, status=status.HTTP_201_CREATED)
+
 
 class BreedDetailView(APIView):
     permission_classes = [IsAdminOrReadOnly]
@@ -284,7 +319,9 @@ class BreedDetailView(APIView):
         try:
             breed.delete()
         except ProtectedError:
-            raise ConflictError("Cannot delete breed: there are cats attached to this breed")
+            raise ConflictError(
+                "Cannot delete breed: there are cats attached to this breed"
+            )
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -302,6 +339,7 @@ class BreederApplicationCreateView(APIView):
         serializer.save(user=request.user)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
+
 class MyApplicationListView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -310,6 +348,7 @@ class MyApplicationListView(APIView):
         serializer = BreederApplicationSerializer(applications, many=True)
         return Response(serializer.data)
 
+
 class AdminPendingApplicationsView(APIView):
     permission_classes = [IsAdminUser]
 
@@ -317,6 +356,7 @@ class AdminPendingApplicationsView(APIView):
         applications = BreederApplication.objects.filter(status="pending")
         serializer = BreederApplicationSerializer(applications, many=True)
         return Response(serializer.data)
+
 
 class AdminApplicationApproveView(APIView):
     permission_classes = [IsAdminUser]
@@ -327,13 +367,17 @@ class AdminApplicationApproveView(APIView):
         serializer = BreederSerializer(breeder)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
+
 class AdminApplicationRejectView(APIView):
     permission_classes = [IsAdminUser]
 
     def post(self, request, pk):
         application = get_object_or_404(BreederApplication, pk=pk)
-        reject_application(application, request.user, request.data.get("admin_comment", ""))
+        reject_application(
+            application, request.user, request.data.get("admin_comment", "")
+        )
         return Response(status=status.HTTP_204_NO_CONTENT)
+
 
 class MyBreederInfoView(APIView):
     permission_classes = [IsBreeder]
@@ -343,7 +387,9 @@ class MyBreederInfoView(APIView):
         return Response(serializer.data)
 
     def patch(self, request):
-        serializer = BreederSerializer(request.user.breeder, data=request.data, partial=True)
+        serializer = BreederSerializer(
+            request.user.breeder, data=request.data, partial=True
+        )
         serializer.is_valid(raise_exception=True)
         serializer.save(user=request.user)
         return Response(serializer.data)
@@ -359,16 +405,19 @@ class AiMatchView(APIView):
 
         matches = find_matches(**serializer.validated_data)
 
-        return Response({
-            "count": len(matches),
-            "matches": [
-                {
-                    "cat": CatShortSerializer(match["cat"]).data,
-                    "reasons": match["reasons"],
-                }
-                for match in matches
-            ],
-        })
+        return Response(
+            {
+                "count": len(matches),
+                "matches": [
+                    {
+                        "cat": CatShortSerializer(match["cat"]).data,
+                        "reasons": match["reasons"],
+                    }
+                    for match in matches
+                ],
+            }
+        )
+
 
 class CatFavouriteView(APIView):
     permission_classes = [IsAuthenticated]
@@ -376,7 +425,9 @@ class CatFavouriteView(APIView):
     def put(self, request, pk):
         cat = get_object_or_404(Cat, pk=pk)
         _, created = Favourite.objects.get_or_create(user=request.user, cat=cat)
-        return Response(status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+        return Response(
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK
+        )
 
     def delete(self, request, pk):
         get_object_or_404(Cat, pk=pk)
@@ -388,8 +439,11 @@ class FavouriteListView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        favourites = (Favourite.objects.filter(user=request.user)
-                     .select_related("cat__breed"))
+        favourites = Favourite.objects.filter(user=request.user).select_related(
+            "cat__breed"
+        )
         cats = [f.cat for f in favourites]
         ids = {c.pk for c in cats}
-        return Response(CatShortSerializer(cats, many=True, context={"favourite_ids": ids}).data)
+        return Response(
+            CatShortSerializer(cats, many=True, context={"favourite_ids": ids}).data
+        )

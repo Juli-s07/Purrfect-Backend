@@ -4,6 +4,7 @@ pytestmark = pytest.mark.django_db
 
 ME_URL = "/auth/users/me/"
 
+
 def test_me_plain_user(api_client, user):
     api_client.force_authenticate(user=user)
 
