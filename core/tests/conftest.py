@@ -6,7 +6,7 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from rest_framework.test import APIClient
 
-from core.models import Breed, Breeder, BreederApplication, Cat
+from core.models import Breed, Breeder, BreederApplication, Cat, Favourite
 
 User = get_user_model()
 
@@ -106,12 +106,30 @@ def user_client(user) -> APIClient:
     client.force_authenticate(user=user)
     return client
 
+@pytest.fixture
+def other_user(db) -> User:
+    return User.objects.create_user(
+        username="other",
+        password="bAC78bge",
+        email="other@gmail.com",
+        role=User.Role.USER,
+    )
+
+@pytest.fixture
+def other_user_client(other_user) -> APIClient:
+    client = APIClient()
+    client.force_authenticate(user=other_user)
+    return client
 
 @pytest.fixture
 def breeder_client(breeder) -> APIClient:
     client = APIClient()
     client.force_authenticate(user=breeder.user)
     return client
+
+@pytest.fixture
+def breeder_user(breeder) -> User:
+    return breeder.user
 
 @pytest.fixture
 def admin(db) -> User:
@@ -184,3 +202,56 @@ def fake_gemini_response():
         )
 
     return _fake
+
+
+@pytest.fixture
+def cat(breed, breeder) -> Cat:
+    return Cat.objects.create(
+        name="Murka",
+        sex=Cat.Sex.FEMALE,
+        breed=breed,
+        breeder=breeder,
+        birth_date=date(2023, 1, 1),
+        price=300,
+        photo_url="https://example.com/murka.jpg",
+    )
+
+
+@pytest.fixture
+def sold_cat(breed, breeder) -> Cat:
+    return Cat.objects.create(
+        name="Sold",
+        sex=Cat.Sex.MALE,
+        breed=breed,
+        breeder=breeder,
+        birth_date=date(2023, 1, 1),
+        price=300,
+        photo_url="https://example.com/sold.jpg",
+        status=Cat.Status.SOLD,
+    )
+
+@pytest.fixture
+def cats(breed, breeder) -> list[Cat]:
+    """[0] Murka (female), [1] Barsik (male), [2] Kex (male)."""
+    return [
+        Cat.objects.create(
+            name="Murka", sex=Cat.Sex.FEMALE, breed=breed, breeder=breeder,
+            birth_date=date(2023, 1, 1), price=300, photo_url="https://example.com/1.jpg",
+        ),
+        Cat.objects.create(
+            name="Barsik", sex=Cat.Sex.MALE, breed=breed, breeder=breeder,
+            birth_date=date(2023, 1, 1), price=300, photo_url="https://example.com/2.jpg",
+        ),
+        Cat.objects.create(
+            name="Kex", sex=Cat.Sex.MALE, breed=breed, breeder=breeder,
+            birth_date=date(2023, 1, 1), price=300, photo_url="https://example.com/3.jpg",
+        ),
+    ]
+
+
+@pytest.fixture
+def like(user):
+    def _like(cat, by=None):
+        return Favourite.objects.create(user=by or user, cat=cat)
+
+    return _like
