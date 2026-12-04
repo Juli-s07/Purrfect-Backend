@@ -1,8 +1,10 @@
 import json
 import logging
-from google import genai
+
 from django.conf import settings
 from django_countries import countries
+from google import genai
+
 from .exceptions import GeminiUnavailable
 from .models import Cat
 
@@ -25,7 +27,10 @@ MATCH_SCHEMA = {
                     "reasons": {
                         "type": "array",
                         "maxItems": MAX_REASONS,
-                        "items": {"type": "string", "maxLength": REASON_MAX_LEN,},
+                        "items": {
+                            "type": "string",
+                            "maxLength": REASON_MAX_LEN,
+                        },
                     },
                 },
                 "required": ["id", "reasons"],
@@ -133,22 +138,26 @@ def validate_matches(raw_matches, candidate_ids):
         for reason in reasons:
             if not isinstance(reason, str):
                 continue
-            reason = reason.strip()[:int(REASON_MAX_LEN*1.5)]
+            reason = reason.strip()[: int(REASON_MAX_LEN * 1.5)]
             if reason:
                 clean_reasons.append(reason)
             if len(clean_reasons) == MAX_REASONS:
                 break
 
         seen.add(cat_id)
-        matches.append({
-            "id": cat_id,
-            "reasons": clean_reasons,
-        })
+        matches.append(
+            {
+                "id": cat_id,
+                "reasons": clean_reasons,
+            }
+        )
 
     return matches[:TOP_N]
 
 
-def find_matches(preferences, sex=None, max_price=None, country_code=None, breed_id=None):
+def find_matches(
+    preferences, sex=None, max_price=None, country_code=None, breed_id=None
+):
     candidates = build_candidates(sex, max_price, country_code, breed_id)
     candidate_ids = [item["id"] for item in candidates]
 
@@ -163,8 +172,10 @@ def find_matches(preferences, sex=None, max_price=None, country_code=None, breed
         cat = cats_by_id.get(item["id"])
         if cat is None:
             continue
-        result.append({
-            "cat": cat,
-            "reasons": item["reasons"],
-        })
+        result.append(
+            {
+                "cat": cat,
+                "reasons": item["reasons"],
+            }
+        )
     return result

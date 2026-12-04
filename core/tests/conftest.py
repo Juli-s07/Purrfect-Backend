@@ -10,13 +10,14 @@ from core.models import Breed, Breeder, BreederApplication, Cat, Favourite
 
 User = get_user_model()
 
+
 @pytest.fixture
 def breeder(db):
     user = get_user_model().objects.create_user(
         username="testbreeder",
         email="breeder@example.com",
         password="pass12345",
-        role = User.Role.BREEDER,
+        role=User.Role.BREEDER,
     )
     return Breeder.objects.create(
         user=user,
@@ -55,8 +56,16 @@ def api():
 
 @pytest.fixture
 def make_cat(db):
-    def _make_cat(breed, breeder, name, sex, birth_date, mother=None, father=None,
-                  status=Cat.Status.AVAILABLE):
+    def _make_cat(
+        breed,
+        breeder,
+        name,
+        sex,
+        birth_date,
+        mother=None,
+        father=None,
+        status=Cat.Status.AVAILABLE,
+    ):
         return Cat.objects.create(
             name=name,
             sex=sex,
@@ -94,17 +103,19 @@ def cat_payload():
 @pytest.fixture
 def user(db) -> User:
     return User.objects.create_user(
-        username = "user",
-        password = "bAC78bge",
-        email = "user@gmail.com",
+        username="user",
+        password="bAC78bge",
+        email="user@gmail.com",
         role=User.Role.USER,
     )
+
 
 @pytest.fixture
 def user_client(user) -> APIClient:
     client = APIClient()
     client.force_authenticate(user=user)
     return client
+
 
 @pytest.fixture
 def other_user(db) -> User:
@@ -115,11 +126,13 @@ def other_user(db) -> User:
         role=User.Role.USER,
     )
 
+
 @pytest.fixture
 def other_user_client(other_user) -> APIClient:
     client = APIClient()
     client.force_authenticate(user=other_user)
     return client
+
 
 @pytest.fixture
 def breeder_client(breeder) -> APIClient:
@@ -127,24 +140,28 @@ def breeder_client(breeder) -> APIClient:
     client.force_authenticate(user=breeder.user)
     return client
 
+
 @pytest.fixture
 def breeder_user(breeder) -> User:
     return breeder.user
 
+
 @pytest.fixture
 def admin(db) -> User:
     return User.objects.create_user(
-        username = "admin",
-        password = "1234",
-        email = "admin@gmail.com",
-        is_staff = True,
+        username="admin",
+        password="1234",
+        email="admin@gmail.com",
+        is_staff=True,
     )
+
 
 @pytest.fixture
 def admin_client(admin) -> APIClient:
     client = APIClient()
     client.force_authenticate(user=admin)
     return client
+
 
 @pytest.fixture
 def application_payload():
@@ -155,9 +172,10 @@ def application_payload():
         "phone": "+380991112233",
     }
 
+
 @pytest.fixture
 def make_application():
-    def _make(user, status = BreederApplication.Status.PENDING, **extra):
+    def _make(user, status=BreederApplication.Status.PENDING, **extra):
         data = {
             "user": user,
             "name": "My Cattery",
@@ -168,7 +186,9 @@ def make_application():
         }
         data.update(extra)
         return BreederApplication.objects.create(**data)
+
     return _make
+
 
 @pytest.fixture
 def application(user, make_application):
@@ -230,21 +250,37 @@ def sold_cat(breed, breeder) -> Cat:
         status=Cat.Status.SOLD,
     )
 
+
 @pytest.fixture
 def cats(breed, breeder) -> list[Cat]:
     """[0] Murka (female), [1] Barsik (male), [2] Kex (male)."""
     return [
         Cat.objects.create(
-            name="Murka", sex=Cat.Sex.FEMALE, breed=breed, breeder=breeder,
-            birth_date=date(2023, 1, 1), price=300, photo_url="https://example.com/1.jpg",
+            name="Murka",
+            sex=Cat.Sex.FEMALE,
+            breed=breed,
+            breeder=breeder,
+            birth_date=date(2023, 1, 1),
+            price=300,
+            photo_url="https://example.com/1.jpg",
         ),
         Cat.objects.create(
-            name="Barsik", sex=Cat.Sex.MALE, breed=breed, breeder=breeder,
-            birth_date=date(2023, 1, 1), price=300, photo_url="https://example.com/2.jpg",
+            name="Barsik",
+            sex=Cat.Sex.MALE,
+            breed=breed,
+            breeder=breeder,
+            birth_date=date(2023, 1, 1),
+            price=300,
+            photo_url="https://example.com/2.jpg",
         ),
         Cat.objects.create(
-            name="Kex", sex=Cat.Sex.MALE, breed=breed, breeder=breeder,
-            birth_date=date(2023, 1, 1), price=300, photo_url="https://example.com/3.jpg",
+            name="Kex",
+            sex=Cat.Sex.MALE,
+            breed=breed,
+            breeder=breeder,
+            birth_date=date(2023, 1, 1),
+            price=300,
+            photo_url="https://example.com/3.jpg",
         ),
     ]
 

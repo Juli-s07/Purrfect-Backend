@@ -18,16 +18,18 @@ urlpatterns = [
     path("cat-fact/", views.CatFactView.as_view()),
     path("for-breeders/", views.Breeders.as_view()),
     path("contacts/", views.Contacts.as_view()),
-
     path("breeders/me/", views.MyBreederInfoView.as_view()),
-
     path("breeder-applications/", views.BreederApplicationCreateView.as_view()),
     path("breeder-applications/me/", views.MyApplicationListView.as_view()),
-
     path("breeder-applications/pending/", views.AdminPendingApplicationsView.as_view()),
-    path("breeder-applications/<int:pk>/approve/", views.AdminApplicationApproveView.as_view()),
-    path("breeder-applications/<int:pk>/reject/", views.AdminApplicationRejectView.as_view()),
-
+    path(
+        "breeder-applications/<int:pk>/approve/",
+        views.AdminApplicationApproveView.as_view(),
+    ),
+    path(
+        "breeder-applications/<int:pk>/reject/",
+        views.AdminApplicationRejectView.as_view(),
+    ),
     path("favorites/", views.FavouriteListView.as_view()),
     path("cats/<int:pk>/favorite/", views.CatFavouriteView.as_view()),
 ]
